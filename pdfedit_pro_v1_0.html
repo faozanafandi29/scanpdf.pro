@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="application-name" content="PDFEdit Pro" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PDFEdit Pro" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PDFEdit Pro v1.0</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- PDF.js 3.11.174 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- pdf-lib 1.17.1 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      height: 100dvh;
+      overflow: hidden;
+      padding-top: var(--sat);
+      padding-bottom: var(--sab);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .checker-bg {
+      background-image:
+        linear-gradient(45deg, rgba(148,163,184,0.14) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148,163,184,0.14) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.14) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.14) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .ann-selected {
+      outline: 2px solid #3b82f6;
+      outline-offset: 1px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col select-none transition-colors duration-150">
+
+  <!-- HEADER -->
+  <header class="h-12 shrink-0 bg-slate-900/95 dark:bg-slate-900/95 border-b border-slate-800 px-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar z-30">
+    <div class="flex items-center gap-1.5 pr-2 shrink-0">
+      <div class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white text-sm shadow">P</div>
+      <span class="font-semibold text-sm tracking-tight hidden sm:inline">PDFEdit Pro</span>
+    </div>
+
+    <button id="btnOpenPdf" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium flex items-center gap-1 shrink-0" title="Buka PDF">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h5l2 2h11v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
+      <span>Buka</span>
+    </button>
+    <button id="btnNewBlank" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium shrink-0" title="PDF A4 Kosong">+A4</button>
+    <button id="btnMergePdf" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium shrink-0" title="Gabung PDF">Gabung</button>
+
+    <div class="h-5 w-px bg-slate-800 mx-0.5 shrink-0"></div>
+
+    <button id="btnUndo" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 disabled:opacity-35 shrink-0" title="Undo" disabled>
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button id="btnRedo" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 disabled:opacity-35 shrink-0" title="Redo" disabled>
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+    </button>
+
+    <div class="h-5 w-px bg-slate-800 mx-0.5 shrink-0"></div>
+
+    <!-- Zoom Controls -->
+    <div class="flex items-center bg-slate-800/90 rounded-lg p-0.5 shrink-0">
+      <button id="btnZoomOut" type="button" class="px-1.5 py-1 text-xs hover:bg-slate-700 rounded" title="Perkecil">-</button>
+      <span id="zoomLabel" class="px-1.5 text-[11px] font-mono tabular-nums">100%</span>
+      <button id="btnZoomIn" type="button" class="px-1.5 py-1 text-xs hover:bg-slate-700 rounded" title="Perbesar">+</button>
+      <button id="btnFitWidth" type="button" class="px-1.5 py-1 text-[11px] hover:bg-slate-700 rounded" title="Fit Width">Fit</button>
+    </div>
+
+    <div class="flex-1 min-w-1"></div>
+
+    <button id="btnTheme" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 shrink-0" title="Mode Gelap/Terang">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </button>
+    <button id="btnFullscreen" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 shrink-0" title="Fullscreen">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
+
+    <!-- Tepat 1 tombol Install -->
+    <button id="btnInstallApp" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium flex items-center gap-1.5 shrink-0">
+      <span id="installReadyDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+      <span id="installBtnLabel">Install</span>
+    </button>
+
+    <button id="btnSavePdf" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1 shrink-0 shadow">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Simpan</span>
+    </button>
+  </header>
+
+  <!-- RIBBON TOOLBAR -->
+  <nav id="ribbonBar" class="h-11 shrink-0 bg-slate-900/70 border-b border-slate-800/80 px-2 flex items-center gap-1 overflow-x-auto no-scrollbar z-20">
+    <button data-tool="select" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 bg-blue-600 text-white">Pilih</button>
+    <button data-tool="editText" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Edit Teks PDF</button>
+    <button data-tool="text" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Tambah Teks</button>
+    <button data-tool="whiteout" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Whiteout</button>
+    <button id="btnToolSign" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Tanda Tangan</button>
+    <button id="btnToolStamp" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Gambar/Stempel</button>
+    <button data-tool="highlight" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Stabilo</button>
+    <button data-tool="pen" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Pena</button>
+    <button data-tool="line" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Garis</button>
+    <button data-tool="arrow" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Panah</button>
+    <button data-tool="rect" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Kotak</button>
+    <button data-tool="ellipse" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Lingkaran</button>
+    <button id="btnWatermarkModal" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Watermark & No.</button>
+    <button id="btnTogglePages" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 hover:bg-slate-800">Atur Halaman</button>
+  </nav>
+
+  <!-- CONTEXT PROPERTY BAR -->
+  <div id="propBar" class="min-h-10 shrink-0 bg-slate-900/50 border-b border-slate-800/70 px-2 py-1 flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
+    <select id="propFont" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs">
+      <option value="Helvetica">Helvetica</option>
+      <option value="Times">Times</option>
+      <option value="Courier">Courier</option>
+    </select>
+    <label class="flex items-center gap-1 shrink-0">
+      <span class="text-slate-400">Size</span>
+      <input id="propSize" type="number" min="6" max="140" value="16" class="w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-xs" />
+    </label>
+    <button id="propBold" type="button" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 font-bold" title="Bold">B</button>
+    <button id="propItalic" type="button" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 italic" title="Italic">I</button>
+    <input id="propColor" type="color" value="#0f172a" class="w-7 h-7 rounded cursor-pointer bg-transparent border-0" title="Warna" />
+    <label class="flex items-center gap-1 shrink-0">
+      <span class="text-slate-400">Tebal</span>
+      <input id="propStroke" type="range" min="1" max="16" value="2.5" class="w-16" />
+    </label>
+    <label class="flex items-center gap-1 shrink-0">
+      <span class="text-slate-400">Opasitas</span>
+      <input id="propOpacity" type="range" min="0.1" max="1" step="0.05" value="1" class="w-16" />
+    </label>
+    <button id="btnEyedrop" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 shrink-0" title="Eyedropper">Pipet</button>
+    <button id="btnDuplicateAnn" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 shrink-0">Duplikat</button>
+    <button id="btnDeleteAnn" type="button" class="px-2 py-1 rounded bg-rose-900/70 hover:bg-rose-800 text-rose-100 shrink-0">Hapus</button>
+    <button id="btnExportPageImg" type="button" class="ml-auto px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 shrink-0">PNG Halaman</button>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+    <!-- PAGES SIDEBAR / DRAWER -->
+    <aside id="pagesDrawer" class="w-64 max-w-[82vw] bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 z-20 fixed md:static inset-y-0 left-0 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+      <div class="p-2.5 border-b border-slate-800 flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Halaman (<span id="pageCountLabel">0</span>)</span>
+        <div class="flex items-center gap-1">
+          <button id="btnInsertBlankPage" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px]">+A4</button>
+          <button id="btnInsertImgPage" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px]">+Img</button>
+          <button id="btnExtractRange" type="button" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px]">Ekstrak</button>
+        </div>
+      </div>
+      <div id="thumbsList" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+    </aside>
+
+    <!-- CANVAS VIEWPORT -->
+    <main id="viewport" class="flex-1 overflow-auto bg-slate-950/90 flex flex-col items-center justify-start p-4 sm:p-6 relative">
+      <div id="emptyState" class="my-auto text-center max-w-sm p-6 rounded-2xl bg-slate-900/80 border border-slate-800">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-blue-600/20 text-blue-400 flex items-center justify-center font-bold text-xl">P</div>
+        <h1 class="text-base font-semibold mb-1">PDFEdit Pro v1.0</h1>
+        <p class="text-xs text-slate-400 mb-4">Edit teks, whiteout, tanda tangan, stempel, anotasi, dan gabung/pisah PDF 100% lokal di browser.</p>
+        <div class="flex items-center justify-center gap-2">
+          <button id="btnEmptyOpen" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold">Buka PDF</button>
+          <button id="btnEmptyBlank" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">PDF A4 Kosong</button>
+        </div>
+      </div>
+
+      <div id="pageStage" class="relative shadow-2xl rounded-sm overflow-hidden bg-white hidden" style="touch-action: none;">
+        <canvas id="pdfCanvas" class="block"></canvas>
+        <div id="overlayLayer" class="absolute inset-0"></div>
+        <canvas id="drawCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+      </div>
+    </main>
+  </div>
+
+  <!-- BOTTOM PAGE NAV -->
+  <footer class="h-10 shrink-0 bg-slate-900 border-t border-slate-800 px-3 flex items-center justify-between text-xs">
+    <button id="btnPrevPage" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40" disabled>Prev</button>
+    <div class="flex items-center gap-2">
+      <span id="pageIndicator" class="font-mono tabular-nums text-slate-300">0 / 0</span>
+    </div>
+    <button id="btnNextPage" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40" disabled>Next</button>
+  </footer>
+
+  <!-- HIDDEN FILE INPUTS -->
+  <input id="filePdfInput" type="file" accept="application/pdf" class="hidden" />
+  <input id="fileMergeInput" type="file" accept="application/pdf" multiple class="hidden" />
+  <input id="fileImageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+  <input id="fileInsertImgPageInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+
+  <!-- TOAST -->
+  <div id="toastContainer" class="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[88dvh] overflow-y-auto p-4 shadow-2xl"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Configure PDF.js worker
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      // =========================================================================
+      // GLOBAL STATE (MANDATORY DECLARATIONS)
+      // =========================================================================
+      let sourceDocs = [];          // [{ id, name, bytes: Uint8Array, pdfjsDoc }]
+      let pagesState = [];          // [{ id, docId, pageIndex, rotation, widthPt, heightPt, annotations: [], bgImageDataUrl? }]
+      let assetStore = {            // persisted signatures & stamps
+        signatures: [],
+        stamps: []
+      };
+      let thumbCache = new Map();     // key -> dataUrl
+      let textContentCache = new Map(); // key -> items[]
+      let currentPageIdx = 0;
+      let baseDocName = 'Dokumen';
+      let zoomScale = 1.0;
+      let baseFitWidthPx = 680;
+      let displayWidthPx = 680;
+      let displayHeightPx = 960;
+      let currentRenderTask = null;
+      let activeTool = 'select';
+      let selectedAnnId = null;
+
+      // Undo / Redo & Global Document Settings
+      let historyStack = [];
+      let redoStack = [];
+      let docSettings = {
+        watermark: { enabled: false, text: 'DRAFT', color: '#94a3b8', opacity: 0.22, size: 48 },
+        pageNumber: { enabled: false, format: '1/N', position: 'bottom-right', size: 10, color: '#334155' }
+      };
+
+      // Tool / Interaction state
+      let toolProps = {
+        font: 'Helvetica',
+        size: 16,
+        bold: false,
+        italic: false,
+        color: '#0f172a',
+        stroke: 2.5,
+        opacity: 1
+      };
+      let eyedropMode = false;
+      let deferredInstallPrompt = null;
+      let isDrawing = false;
+      let dragState = null;
+
+      // DOM refs
+      const $ = (id) => document.getElementById(id);
+
+      // =========================================================================
+      // UTILITIES, TOAST & MODAL (NO alert/confirm/prompt)
+      // =========================================================================
+      function toast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const palette = type === 'error' ? 'bg-rose-600 text-white'
+          : type === 'success' ? 'bg-emerald-600 text-white'
+          : 'bg-slate-800 text-slate-100 border border-slate-700';
+        el.className = `px-4 py-2 rounded-xl text-xs font-medium shadow-lg ${palette}`;
+        el.textContent = msg;
+        $('toastContainer').appendChild(el);
+        setTimeout(() => el.remove(), 2800);
+      }
+
+      function openModal(html) {
+        $('modalBox').innerHTML = html;
+        $('modalBackdrop').classList.remove('hidden');
+        $('modalBackdrop').classList.add('flex');
+      }
+
+      function closeModal() {
+        $('modalBackdrop').classList.add('hidden');
+        $('modalBackdrop').classList.remove('flex');
+        $('modalBox').innerHTML = '';
+      }
+
+      $('modalBackdrop').addEventListener('click', (e) => {
+        if (e.target === $('modalBackdrop')) closeModal();
+      });
+
+      function uid(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function hexToRgb01(hex) {
+        const clean = (hex || '#000000').replace('#', '');
+        const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+        return {
+          r: ((num >> 16) & 255) / 255,
+          g: ((num >> 8) & 255) / 255,
+          b: (num & 255) / 255
+        };
+      }
+
+      function rgbToHex(r, g, b) {
+        return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+      }
+
+      function sanitizeWinAnsi(text) {
+        return String(text || '')
+          .replace(/[\u2018\u2019]/g, "'")
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/\u2013/g, '-')
+          .replace(/\u2014/g, '--')
+          .replace(/\u2026/g, '...')
+          .replace(/[^\x20-\x7E\xA0-\xFF\n\r\t]/g, '?');
+      }
+
+      // =========================================================================
+      // LOCALSTORAGE MIGRATION & PERSISTENCE
+      // =========================================================================
+      function migrateAndLoadAssets() {
+        try {
+          const legacy = localStorage.getItem('pdfedit_signatures');
+          const saved = localStorage.getItem('pdfedit_pro_assets_v1');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            assetStore.signatures = Array.isArray(parsed.signatures) ? parsed.signatures : [];
+            assetStore.stamps = Array.isArray(parsed.stamps) ? parsed.stamps : [];
+          } else if (legacy) {
+            const arr = JSON.parse(legacy);
+            if (Array.isArray(arr)) {
+              assetStore.signatures = arr.map((dataUrl, i) => ({ id: `leg_${i}`, dataUrl }));
+            }
+            localStorage.setItem('pdfedit_pro_assets_v1', JSON.stringify(assetStore));
+          }
+        } catch (err) {
+          console.warn('Asset load error:', err);
+        }
+      }
+
+      function saveAssets() {
+        try {
+          localStorage.setItem('pdfedit_pro_assets_v1', JSON.stringify(assetStore));
+        } catch (err) {
+          toast('Gagal menyimpan aset ke localStorage', 'error');
+        }
+      }
+
+      // =========================================================================
+      // UNDO / REDO SNAPSHOTS
+      // =========================================================================
+      function pushHistory() {
+        const snap = JSON.stringify({
+          pages: pagesState.map(p => ({
+            id: p.id,
+            docId: p.docId,
+            pageIndex: p.pageIndex,
+            rotation: p.rotation,
+            widthPt: p.widthPt,
+            heightPt: p.heightPt,
+            bgImageDataUrl: p.bgImageDataUrl || null,
+            annotations: p.annotations
+          })),
+          docSettings
+        });
+        historyStack.push(snap);
+        if (historyStack.length > 40) historyStack.shift();
+        redoStack = [];
+        updateUndoRedoButtons();
+      }
+
+      function undo() {
+        if (!historyStack.length) return;
+        const currentSnap = JSON.stringify({
+          pages: pagesState.map(p => ({
+            id: p.id, docId: p.docId, pageIndex: p.pageIndex, rotation: p.rotation,
+            widthPt: p.widthPt, heightPt: p.heightPt, bgImageDataUrl: p.bgImageDataUrl || null,
+            annotations: p.annotations
+          })),
+          docSettings
+        });
+        redoStack.push(currentSnap);
+        const prev = JSON.parse(historyStack.pop());
+        pagesState = prev.pages;
+        docSettings = prev.docSettings;
+        selectedAnnId = null;
+        updateUndoRedoButtons();
+        renderCurrentPage();
+        renderThumbs();
+        toast('Undo');
+      }
+
+      function redo() {
+        if (!redoStack.length) return;
+        const currentSnap = JSON.stringify({
+          pages: pagesState.map(p => ({
+            id: p.id, docId: p.docId, pageIndex: p.pageIndex, rotation: p.rotation,
+            widthPt: p.widthPt, heightPt: p.heightPt, bgImageDataUrl: p.bgImageDataUrl || null,
+            annotations: p.annotations
+          })),
+          docSettings
+        });
+        historyStack.push(currentSnap);
+        const next = JSON.parse(redoStack.pop());
+        pagesState = next.pages;
+        docSettings = next.docSettings;
+        selectedAnnId = null;
+        updateUndoRedoButtons();
+        renderCurrentPage();
+        renderThumbs();
+        toast('Redo');
+      }
+
+      function updateUndoRedoButtons() {
+        $('btnUndo').disabled = historyStack.length === 0;
+        $('btnRedo').disabled = redoStack.length === 0;
+      }
+
+      // =========================================================================
+      // PDF LOADING & PAGE MANAGEMENT
+      // =========================================================================
+      async function loadPdfBytes(bytes, fileName, mergeMode = false) {
+        const copyForPdfjs = bytes.slice(0);
+        const copyForPdfLib = bytes.slice(0);
+        const pdfjsDoc = await pdfjsLib.getDocument({ data: copyForPdfjs }).promise;
+        const docId = uid('doc');
+
+        sourceDocs.push({
+          id: docId,
+          name: fileName,
+          bytes: copyForPdfLib,
+          pdfjsDoc
+        });
+
+        const pdfLibDoc = await PDFLib.PDFDocument.load(copyForPdfLib, { ignoreEncryption: true });
+        const newPages = [];
+        for (let i = 0; i < pdfLibDoc.getPageCount(); i++) {
+          const p = pdfLibDoc.getPage(i);
+          const { width, height } = p.getSize();
+          newPages.push({
+            id: uid('page'),
+            docId,
+            pageIndex: i,
+            rotation: p.getRotation().angle || 0,
+            widthPt: width,
+            heightPt: height,
+            annotations: []
+          });
+        }
+
+        if (!mergeMode) {
+          pagesState = newPages;
+          currentPageIdx = 0;
+          baseDocName = fileName.replace(/\.pdf$/i, '') || 'Dokumen';
+          historyStack = [];
+          redoStack = [];
+          selectedAnnId = null;
+        } else {
+          pagesState = pagesState.concat(newPages);
+        }
+
+        $('emptyState').classList.add('hidden');
+        $('pageStage').classList.remove('hidden');
+        updateUndoRedoButtons();
+        await fitWidthAndRender();
+        renderThumbs();
+        toast(mergeMode ? `Digabung: ${newPages.length} halaman` : `Dimuat: ${fileName}`);
+      }
+
+      async function createBlankA4Doc() {
+        const doc = await PDFLib.PDFDocument.create();
+        doc.addPage([595.28, 841.89]);
+        const bytes = await doc.save();
+        await loadPdfBytes(bytes, 'Kosong_A4.pdf', false);
+      }
+
+      async function insertBlankA4Page() {
+        if (!pagesState.length) {
+          await createBlankA4Doc();
+          return;
+        }
+        pushHistory();
+        const doc = await PDFLib.PDFDocument.create();
+        doc.addPage([595.28, 841.89]);
+        const bytes = await doc.save();
+        const docId = uid('doc');
+        const pdfjsDoc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+        sourceDocs.push({ id: docId, name: 'BlankA4', bytes, pdfjsDoc });
+
+        pagesState.splice(currentPageIdx + 1, 0, {
+          id: uid('page'),
+          docId,
+          pageIndex: 0,
+          rotation: 0,
+          widthPt: 595.28,
+          heightPt: 841.89,
+          annotations: []
+        });
+        currentPageIdx++;
+        renderThumbs();
+        await renderCurrentPage();
+        toast('Halaman A4 kosong ditambahkan');
+      }
+
+      async function insertImageAsPage(file) {
+        const dataUrl = await fileToDataUrl(file);
+        const img = await loadImage(dataUrl);
+        const wPt = 595.28;
+        const hPt = (img.height / img.width) * wPt;
+
+        if (!pagesState.length) {
+          const doc = await PDFLib.PDFDocument.create();
+          doc.addPage([wPt, hPt]);
+          const bytes = await doc.save();
+          await loadPdfBytes(bytes, 'Gambar.pdf', false);
+          pagesState[0].bgImageDataUrl = dataUrl;
+          await renderCurrentPage();
+          renderThumbs();
+          return;
+        }
+
+        pushHistory();
+        const doc = await PDFLib.PDFDocument.create();
+        doc.addPage([wPt, hPt]);
+        const bytes = await doc.save();
+        const docId = uid('doc');
+        const pdfjsDoc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+        sourceDocs.push({ id: docId, name: file.name, bytes, pdfjsDoc });
+
+        pagesState.splice(currentPageIdx + 1, 0, {
+          id: uid('page'),
+          docId,
+          pageIndex: 0,
+          rotation: 0,
+          widthPt: wPt,
+          heightPt: hPt,
+          bgImageDataUrl: dataUrl,
+          annotations: []
+        });
+        currentPageIdx++;
+        renderThumbs();
+        await renderCurrentPage();
+        toast('Gambar disisipkan sebagai halaman baru');
+      }
+
+      // =========================================================================
+      // RENDERING CURRENT PAGE & OVERLAY ANNOTATIONS
+      // =========================================================================
+      async function fitWidthAndRender() {
+        const page = pagesState[currentPageIdx];
+        if (!page) return;
+        const vpRect = $('viewport').getBoundingClientRect();
+        const availW = Math.max(260, vpRect.width - 36);
+        const rot = ((page.rotation % 360) + 360) % 360;
+        const effW = (rot === 90 || rot === 270) ? page.heightPt : page.widthPt;
+        baseFitWidthPx = availW;
+        const scaleToFit = availW / effW;
+        await renderCurrentPage(scaleToFit);
+      }
+
+      async function renderCurrentPage(explicitScale = null) {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+
+        if (currentRenderTask) {
+          try { currentRenderTask.cancel(); } catch (_) {}
+          currentRenderTask = null;
+        }
+
+        const source = sourceDocs.find(d => d.id === pageState.docId);
+        const pdfPage = await source.pdfjsDoc.getPage(pageState.pageIndex + 1);
+        const baseViewport = pdfPage.getViewport({ scale: 1, rotation: pageState.rotation });
+
+        const vpRect = $('viewport').getBoundingClientRect();
+        const availW = Math.max(260, vpRect.width - 36);
+        const fitScale = availW / baseViewport.width;
+        const finalScale = (explicitScale !== null ? explicitScale : fitScale) * zoomScale;
+
+        const viewport = pdfPage.getViewport({ scale: finalScale });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const canvas = $('pdfCanvas');
+        canvas.width = Math.round(viewport.width * dpr);
+        canvas.height = Math.round(viewport.height * dpr);
+        canvas.style.width = `${Math.round(viewport.width)}px`;
+        canvas.style.height = `${Math.round(viewport.height)}px`;
+
+        displayWidthPx = viewport.width;
+        displayHeightPx = viewport.height;
+
+        const drawCanvas = $('drawCanvas');
+        drawCanvas.width = canvas.width;
+        drawCanvas.height = canvas.height;
+        drawCanvas.style.width = canvas.style.width;
+        drawCanvas.style.height = canvas.style.height;
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, viewport.width, viewport.height);
+
+        if (pageState.bgImageDataUrl) {
+          const img = await loadImage(pageState.bgImageDataUrl);
+          ctx.drawImage(img, 0, 0, viewport.width, viewport.height);
+        }
+
+        currentRenderTask = pdfPage.render({ canvasContext: ctx, viewport });
+        try {
+          await currentRenderTask.promise;
+        } catch (err) {
+          if (err && err.name === 'RenderingCancelledException') return;
+        }
+
+        // Cache text items for Smart Click-to-Edit
+        const cacheKey = `${pageState.docId}_${pageState.pageIndex}`;
+        if (!textContentCache.has(cacheKey)) {
+          const tc = await pdfPage.getTextContent();
+          textContentCache.set(cacheKey, tc.items || []);
+        }
+
+        $('zoomLabel').textContent = `${Math.round(zoomScale * 100)}%`;
+        $('pageIndicator').textContent = `${currentPageIdx + 1} / ${pagesState.length}`;
+        $('pageCountLabel').textContent = String(pagesState.length);
+        $('btnPrevPage').disabled = currentPageIdx <= 0;
+        $('btnNextPage').disabled = currentPageIdx >= pagesState.length - 1;
+
+        renderOverlayAnnotations();
+      }
+
+      function renderOverlayAnnotations() {
+        const layer = $('overlayLayer');
+        layer.innerHTML = '';
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+
+        const W = displayWidthPx;
+        const H = displayHeightPx;
+
+        for (const ann of pageState.annotations) {
+          const el = document.createElement('div');
+          el.dataset.annId = ann.id;
+          el.className = `absolute cursor-move ${ann.id === selectedAnnId ? 'ann-selected' : ''}`;
+          el.style.left = `${ann.x * W}px`;
+          el.style.top = `${ann.y * H}px`;
+          el.style.width = `${Math.max(12, ann.w * W)}px`;
+          el.style.height = `${Math.max(12, ann.h * H)}px`;
+          el.style.opacity = String(ann.opacity ?? 1);
+          el.style.transform = ann.rotation ? `rotate(${ann.rotation}deg)` : '';
+          el.style.touchAction = 'none';
+
+          if (ann.type === 'text' || ann.type === 'whiteout') {
+            el.style.backgroundColor = ann.type === 'whiteout' ? (ann.color || '#ffffff') : (ann.bgColor || 'transparent');
+            if (ann.type === 'text') {
+              el.style.color = ann.color || '#0f172a';
+              el.style.fontSize = `${Math.max(8, (ann.fontSize || 16) * (W / 595.28))}px`;
+              el.style.fontFamily = ann.font === 'Times' ? 'Georgia, serif' : ann.font === 'Courier' ? 'monospace' : 'Inter, sans-serif';
+              el.style.fontWeight = ann.bold ? '700' : '400';
+              el.style.fontStyle = ann.italic ? 'italic' : 'normal';
+              el.style.whiteSpace = 'pre-wrap';
+              el.style.lineHeight = '1.2';
+              el.style.padding = '2px';
+              el.textContent = ann.text || '';
+            }
+          } else if (ann.type === 'image' || ann.type === 'signature' || ann.type === 'stamp') {
+            const img = document.createElement('img');
+            img.src = ann.src;
+            img.className = 'w-full h-full object-contain pointer-events-none';
+            el.appendChild(img);
+          } else if (ann.type === 'rect' || ann.type === 'ellipse' || ann.type === 'highlight' || ann.type === 'line' || ann.type === 'arrow' || ann.type === 'pen') {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 100 100');
+            svg.setAttribute('preserveAspectRatio', 'none');
+            svg.setAttribute('class', 'w-full h-full pointer-events-none overflow-visible');
+
+            if (ann.type === 'rect') {
+              svg.innerHTML = `<rect x="1" y="1" width="98" height="98" fill="none" stroke="${ann.color || '#ef4444'}" stroke-width="${ann.stroke || 2.5}" vector-effect="non-scaling-stroke"/>`;
+            } else if (ann.type === 'ellipse') {
+              svg.innerHTML = `<ellipse cx="50" cy="50" rx="48" ry="48" fill="none" stroke="${ann.color || '#ef4444'}" stroke-width="${ann.stroke || 2.5}" vector-effect="non-scaling-stroke"/>`;
+            } else if (ann.type === 'highlight') {
+              svg.innerHTML = `<rect x="0" y="0" width="100" height="100" fill="${ann.color || '#fde047'}" fill-opacity="0.35"/>`;
+            } else if (ann.type === 'line' || ann.type === 'arrow') {
+              const x1 = (ann.x1 ?? 0) * 100, y1 = (ann.y1 ?? 0) * 100, x2 = (ann.x2 ?? 1) * 100, y2 = (ann.y2 ?? 1) * 100;
+              svg.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ann.color || '#ef4444'}" stroke-width="${ann.stroke || 2.5}" vector-effect="non-scaling-stroke"/>`;
+              if (ann.type === 'arrow') {
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+                const head = 8;
+                const p1x = x2 - head * Math.cos(angle - Math.PI / 6);
+                const p1y = y2 - head * Math.sin(angle - Math.PI / 6);
+                const p2x = x2 - head * Math.cos(angle + Math.PI / 6);
+                const p2y = y2 - head * Math.sin(angle + Math.PI / 6);
+                svg.innerHTML += `<polygon points="${x2},${y2} ${p1x},${p1y} ${p2x},${p2y}" fill="${ann.color || '#ef4444'}"/>`;
+              }
+            } else if (ann.type === 'pen' && Array.isArray(ann.points) && ann.points.length > 1) {
+              const pts = ann.points.map(pt => `${pt.x * 100},${pt.y * 100}`).join(' ');
+              svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="${ann.color || '#2563eb'}" stroke-width="${ann.stroke || 2.5}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+            }
+            el.appendChild(svg);
+          }
+
+          // Resize handle for selected annotation
+          if (ann.id === selectedAnnId) {
+            const handle = document.createElement('div');
+            handle.className = 'w-3.5 h-3.5 rounded-full bg-blue-500 border-2 border-white absolute -right-1.5 -bottom-1.5 cursor-nwse-resize';
+            handle.dataset.resizeHandle = '1';
+            el.appendChild(handle);
+          }
+
+          // Double-tap / double-click to edit text
+          el.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (ann.type === 'text') inlineEditText(ann, el);
+          });
+
+          el.addEventListener('pointerdown', (e) => {
+            if (activeTool !== 'select' && activeTool !== 'editText') return;
+            e.stopPropagation();
+            selectedAnnId = ann.id;
+            syncPropBarFromAnn(ann);
+            renderOverlayAnnotations();
+
+            const isResize = !!e.target.dataset.resizeHandle;
+            dragState = {
+              annId: ann.id,
+              mode: isResize ? 'resize' : 'move',
+              startX: e.clientX,
+              startY: e.clientY,
+              orig: { x: ann.x, y: ann.y, w: ann.w, h: ann.h }
+            };
+          });
+
+          layer.appendChild(el);
+        }
+      }
+
+      function inlineEditText(ann, el) {
+        const ta = document.createElement('textarea');
+        ta.value = ann.text || '';
+        ta.className = 'w-full h-full bg-white/95 text-slate-900 p-1 rounded border border-blue-500 text-xs resize-none outline-none';
+        el.innerHTML = '';
+        el.appendChild(ta);
+        ta.focus();
+        const commit = () => {
+          pushHistory();
+          ann.text = ta.value;
+          renderOverlayAnnotations();
+        };
+        ta.addEventListener('blur', commit, { once: true });
+        ta.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && !ev.shiftKey) {
+            ev.preventDefault();
+            ta.blur();
+          }
+        });
+      }
+
+      // =========================================================================
+      // SMART CLICK-TO-EDIT PDF TEXT & EYEDROPPER
+      // =========================================================================
+      function sampleCanvasColor(clientX, clientY) {
+        const canvas = $('pdfCanvas');
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const px = Math.max(0, Math.min(canvas.width - 1, Math.floor((clientX - rect.left) * scaleX)));
+        const py = Math.max(0, Math.min(canvas.height - 1, Math.floor((clientY - rect.top) * scaleY)));
+        const ctx = canvas.getContext('2d');
+        const data = ctx.getImageData(px, py, 1, 1).data;
+        return rgbToHex(data[0], data[1], data[2]);
+      }
+
+      async function handleSmartTextEdit(nx, ny, clientX, clientY) {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+
+        const cacheKey = `${pageState.docId}_${pageState.pageIndex}`;
+        const items = textContentCache.get(cacheKey) || [];
+        const px = nx * displayWidthPx;
+        const py = ny * displayHeightPx;
+
+        const source = sourceDocs.find(d => d.id === pageState.docId);
+        const pdfPage = await source.pdfjsDoc.getPage(pageState.pageIndex + 1);
+        const viewport = pdfPage.getViewport({ scale: displayWidthPx / (pageState.widthPt || 595.28), rotation: pageState.rotation });
+
+        let matched = null;
+        for (const item of items) {
+          if (!item.str || !item.str.trim()) continue;
+          const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+          const fontHeight = Math.hypot(tx[2], tx[3]) || 12;
+          const width = (item.width || 40) * (viewport.scale || 1);
+          const left = tx[4];
+          const top = tx[5] - fontHeight;
+          if (px >= left - 6 && px <= left + width + 12 && py >= top - 4 && py <= top + fontHeight + 8) {
+            matched = { str: item.str, left, top, width, height: fontHeight };
+            break;
+          }
+        }
+
+        const bgColor = sampleCanvasColor(clientX + 2, clientY - 2);
+        pushHistory();
+
+        if (matched) {
+          const xNorm = Math.max(0, matched.left / displayWidthPx);
+          const yNorm = Math.max(0, matched.top / displayHeightPx);
+          const wNorm = Math.min(1 - xNorm, Math.max(0.08, (matched.width + 12) / displayWidthPx));
+          const hNorm = Math.min(1 - yNorm, Math.max(0.025, (matched.height + 6) / displayHeightPx));
+
+          // Cover original text with whiteout
+          pageState.annotations.push({
+            id: uid('wo'),
+            type: 'whiteout',
+            x: xNorm, y: yNorm, w: wNorm, h: hNorm,
+            color: bgColor, opacity: 1
+          });
+          // Add editable text on top
+          const textAnn = {
+            id: uid('txt'),
+            type: 'text',
+            x: xNorm, y: yNorm, w: wNorm, h: hNorm,
+            text: matched.str,
+            font: toolProps.font,
+            fontSize: Math.max(9, Math.round(matched.height * (595.28 / displayWidthPx))),
+            bold: toolProps.bold,
+            italic: toolProps.italic,
+            color: toolProps.color,
+            bgColor: 'transparent',
+            opacity: 1
+          };
+          pageState.annotations.push(textAnn);
+          selectedAnnId = textAnn.id;
+          renderOverlayAnnotations();
+          const el = $('overlayLayer').querySelector(`[data-ann-id="${textAnn.id}"]`);
+          if (el) inlineEditText(textAnn, el);
+          toast('Teks PDF terdeteksi — edit langsung');
+        } else {
+          const textAnn = {
+            id: uid('txt'),
+            type: 'text',
+            x: nx, y: ny, w: 0.25, h: 0.05,
+            text: 'Teks baru',
+            font: toolProps.font,
+            fontSize: toolProps.size,
+            bold: toolProps.bold,
+            italic: toolProps.italic,
+            color: toolProps.color,
+            opacity: toolProps.opacity
+          };
+          pageState.annotations.push(textAnn);
+          selectedAnnId = textAnn.id;
+          renderOverlayAnnotations();
+        }
+      }
+
+      // =========================================================================
+      // POINTER INTERACTIONS ON STAGE
+      // =========================================================================
+      $('overlayLayer').addEventListener('pointerdown', (e) => {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+        const rect = $('overlayLayer').getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width;
+        const ny = (e.clientY - rect.top) / rect.height;
+
+        if (eyedropMode) {
+          const hex = sampleCanvasColor(e.clientX, e.clientY);
+          toolProps.color = hex;
+          $('propColor').value = hex;
+          eyedropMode = false;
+          toast(`Warna terpilih: ${hex}`);
+          return;
+        }
+
+        if (activeTool === 'editText') {
+          handleSmartTextEdit(nx, ny, e.clientX, e.clientY);
+          return;
+        }
+
+        if (activeTool === 'text') {
+          pushHistory();
+          const ann = {
+            id: uid('txt'),
+            type: 'text',
+            x: nx, y: ny, w: 0.28, h: 0.06,
+            text: 'Ketik teks...',
+            font: toolProps.font,
+            fontSize: toolProps.size,
+            bold: toolProps.bold,
+            italic: toolProps.italic,
+            color: toolProps.color,
+            opacity: toolProps.opacity
+          };
+          pageState.annotations.push(ann);
+          selectedAnnId = ann.id;
+          renderOverlayAnnotations();
+          const el = $('overlayLayer').querySelector(`[data-ann-id="${ann.id}"]`);
+          if (el) inlineEditText(ann, el);
+          return;
+        }
+
+        if (activeTool === 'select') {
+          selectedAnnId = null;
+          renderOverlayAnnotations();
+          return;
+        }
+
+        // Drawing tools (whiteout, highlight, pen, line, arrow, rect, ellipse)
+        isDrawing = true;
+        dragState = {
+          mode: 'draw',
+          tool: activeTool,
+          startNx: nx,
+          startNy: ny,
+          points: [{ x: nx, y: ny }]
+        };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!dragState) return;
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+
+        if (dragState.mode === 'move' || dragState.mode === 'resize') {
+          const ann = pageState.annotations.find(a => a.id === dragState.annId);
+          if (!ann) return;
+          const dx = (e.clientX - dragState.startX) / displayWidthPx;
+          const dy = (e.clientY - dragState.startY) / displayHeightPx;
+          if (dragState.mode === 'move') {
+            ann.x = Math.max(0, Math.min(1 - ann.w, dragState.orig.x + dx));
+            ann.y = Math.max(0, Math.min(1 - ann.h, dragState.orig.y + dy));
+          } else {
+            ann.w = Math.max(0.03, Math.min(1 - ann.x, dragState.orig.w + dx));
+            ann.h = Math.max(0.02, Math.min(1 - ann.y, dragState.orig.h + dy));
+          }
+          renderOverlayAnnotations();
+          return;
+        }
+
+        if (dragState.mode === 'draw' && isDrawing) {
+          const rect = $('overlayLayer').getBoundingClientRect();
+          const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+          dragState.points.push({ x: nx, y: ny });
+
+          const dc = $('drawCanvas');
+          const dctx = dc.getContext('2d');
+          const dpr = dc.width / displayWidthPx;
+          dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          dctx.clearRect(0, 0, displayWidthPx, displayHeightPx);
+          dctx.strokeStyle = dragState.tool === 'whiteout' ? '#ffffff' : (dragState.tool === 'highlight' ? '#fde047' : toolProps.color);
+          dctx.lineWidth = toolProps.stroke;
+
+          const x0 = dragState.startNx * displayWidthPx;
+          const y0 = dragState.startNy * displayHeightPx;
+          const x1 = nx * displayWidthPx;
+          const y1 = ny * displayHeightPx;
+
+          if (dragState.tool === 'pen') {
+            dctx.beginPath();
+            dragState.points.forEach((p, idx) => {
+              const px = p.x * displayWidthPx, py = p.y * displayHeightPx;
+              if (idx === 0) dctx.moveTo(px, py); else dctx.lineTo(px, py);
+            });
+            dctx.stroke();
+          } else if (dragState.tool === 'line' || dragState.tool === 'arrow') {
+            dctx.beginPath();
+            dctx.moveTo(x0, y0);
+            dctx.lineTo(x1, y1);
+            dctx.stroke();
+          } else {
+            dctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragState) return;
+        const pageState = pagesState[currentPageIdx];
+        if (dragState.mode === 'draw' && isDrawing && pageState) {
+          const dc = $('drawCanvas');
+          dc.getContext('2d').clearRect(0, 0, dc.width, dc.height);
+
+          const rect = $('overlayLayer').getBoundingClientRect();
+          const endNx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const endNy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+          const x = Math.min(dragState.startNx, endNx);
+          const y = Math.min(dragState.startNy, endNy);
+          const w = Math.abs(endNx - dragState.startNx);
+          const h = Math.abs(endNy - dragState.startNy);
+
+          pushHistory();
+          const annId = uid('ann');
+          if (dragState.tool === 'pen' && dragState.points.length > 1) {
+            const minX = Math.min(...dragState.points.map(p => p.x));
+            const minY = Math.min(...dragState.points.map(p => p.y));
+            const maxX = Math.max(...dragState.points.map(p => p.x));
+            const maxY = Math.max(...dragState.points.map(p => p.y));
+            const bw = Math.max(0.02, maxX - minX);
+            const bh = Math.max(0.02, maxY - minY);
+            pageState.annotations.push({
+              id: annId, type: 'pen',
+              x: minX, y: minY, w: bw, h: bh,
+              color: toolProps.color, stroke: toolProps.stroke, opacity: toolProps.opacity,
+              points: dragState.points.map(p => ({ x: (p.x - minX) / bw, y: (p.y - minY) / bh }))
+            });
+          } else if (dragState.tool === 'line' || dragState.tool === 'arrow') {
+            const bw = Math.max(0.02, w);
+            const bh = Math.max(0.02, h);
+            pageState.annotations.push({
+              id: annId, type: dragState.tool,
+              x, y, w: bw, h: bh,
+              color: toolProps.color, stroke: toolProps.stroke, opacity: toolProps.opacity,
+              x1: (dragState.startNx - x) / bw, y1: (dragState.startNy - y) / bh,
+              x2: (endNx - x) / bw, y2: (endNy - y) / bh
+            });
+          } else if (w > 0.01 || h > 0.01) {
+            pageState.annotations.push({
+              id: annId, type: dragState.tool,
+              x, y, w: Math.max(0.03, w), h: Math.max(0.02, h),
+              color: dragState.tool === 'whiteout' ? '#ffffff' : (dragState.tool === 'highlight' ? '#fde047' : toolProps.color),
+              stroke: toolProps.stroke,
+              opacity: dragState.tool === 'highlight' ? 0.35 : toolProps.opacity
+            });
+          }
+          selectedAnnId = annId;
+          renderOverlayAnnotations();
+        }
+        isDrawing = false;
+        dragState = null;
+      });
+
+      // =========================================================================
+      // THUMBNAILS & PAGE MANAGEMENT
+      // =========================================================================
+      async function renderThumbs() {
+        const list = $('thumbsList');
+        list.innerHTML = '';
+
+        for (let i = 0; i < pagesState.length; i++) {
+          const p = pagesState[i];
+          const card = document.createElement('div');
+          card.draggable = true;
+          card.className = `p-2 rounded-xl border text-xs flex flex-col gap-1.5 cursor-pointer ${i === currentPageIdx ? 'bg-blue-600/20 border-blue-500' : 'bg-slate-800/70 border-slate-700/70'}`;
+
+          const key = `${p.docId}_${p.pageIndex}_${p.rotation}`;
+          let dataUrl = thumbCache.get(key);
+          if (!dataUrl) {
+            try {
+              const source = sourceDocs.find(d => d.id === p.docId);
+              const pdfPage = await source.pdfjsDoc.getPage(p.pageIndex + 1);
+              const vp = pdfPage.getViewport({ scale: 0.22, rotation: p.rotation });
+              const c = document.createElement('canvas');
+              c.width = vp.width; c.height = vp.height;
+              await pdfPage.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              dataUrl = c.toDataURL('image/jpeg', 0.7);
+              thumbCache.set(key, dataUrl);
+            } catch (_) {}
+          }
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-semibold">Hal ${i + 1}</span>
+              <div class="flex items-center gap-1">
+                <button data-act="up" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600">↑</button>
+                <button data-act="down" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600">↓</button>
+                <button data-act="rot" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600">↻</button>
+                <button data-act="dup" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600">⧉</button>
+                <button data-act="del" class="px-1.5 py-0.5 rounded bg-rose-800 hover:bg-rose-700">✕</button>
+              </div>
+            </div>
+            ${dataUrl ? `<img src="${dataUrl}" class="w-full rounded bg-white object-contain max-h-32" />` : '<div class="h-24 rounded bg-slate-900"></div>'}
+          `;
+
+          card.addEventListener('click', async (e) => {
+            const act = e.target.dataset.act;
+            if (!act) {
+              currentPageIdx = i;
+              selectedAnnId = null;
+              renderThumbs();
+              await renderCurrentPage();
+              if (window.innerWidth < 768) $('pagesDrawer').classList.add('-translate-x-full');
+              return;
+            }
+            e.stopPropagation();
+            pushHistory();
+            if (act === 'up' && i > 0) {
+              [pagesState[i - 1], pagesState[i]] = [pagesState[i], pagesState[i - 1]];
+              currentPageIdx = i - 1;
+            } else if (act === 'down' && i < pagesState.length - 1) {
+              [pagesState[i + 1], pagesState[i]] = [pagesState[i], pagesState[i + 1]];
+              currentPageIdx = i + 1;
+            } else if (act === 'rot') {
+              p.rotation = (p.rotation + 90) % 360;
+            } else if (act === 'dup') {
+              pagesState.splice(i + 1, 0, JSON.parse(JSON.stringify({ ...p, id: uid('page') })));
+            } else if (act === 'del' && pagesState.length > 1) {
+              pagesState.splice(i, 1);
+              currentPageIdx = Math.min(currentPageIdx, pagesState.length - 1);
+            }
+            renderThumbs();
+            await renderCurrentPage();
+          });
+
+          card.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', String(i)));
+          card.addEventListener('dragover', (e) => e.preventDefault());
+          card.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
+            if (isNaN(from) || from === i) return;
+            pushHistory();
+            const [moved] = pagesState.splice(from, 1);
+            pagesState.splice(i, 0, moved);
+            currentPageIdx = i;
+            renderThumbs();
+            await renderCurrentPage();
+          });
+
+          list.appendChild(card);
+        }
+      }
+
+      // =========================================================================
+      // SIGNATURE & STAMP MODALS
+      // =========================================================================
+      function openSignatureModal() {
+        openModal(`
+          <h3 class="text-sm font-semibold mb-3">Tanda Tangan Digital</h3>
+          <div class="flex gap-2 mb-3">
+            <button id="tabDrawSig" class="px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-medium">Gambar</button>
+            <button id="tabUploadSig" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-medium">Unggah PNG/JPG</button>
+          </div>
+          <div id="panelDrawSig">
+            <div class="flex items-center gap-2 mb-2">
+              <button data-sc="#0f172a" class="w-6 h-6 rounded-full bg-slate-900 border border-white"></button>
+              <button data-sc="#1d4ed8" class="w-6 h-6 rounded-full bg-blue-700 border border-white"></button>
+              <button data-sc="#dc2626" class="w-6 h-6 rounded-full bg-red-600 border border-white"></button>
+              <input id="sigStroke" type="range" min="1" max="8" value="3" class="w-24 ml-auto" />
+              <button id="btnClearSig" class="px-2 py-1 rounded bg-slate-800 text-xs">Bersihkan</button>
+            </div>
+            <canvas id="sigCanvas" width="440" height="160" class="w-full h-40 bg-white rounded-xl border border-slate-700" style="touch-action:none"></canvas>
+            <div class="flex justify-end gap-2 mt-3">
+              <button id="btnCloseModal" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Batal</button>
+              <button id="btnSaveUseSig" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Simpan & Pakai</button>
+            </div>
+          </div>
+          <div id="panelUploadSig" class="hidden space-y-3">
+            <input id="sigFileInput" type="file" accept="image/png,image/jpeg" class="block w-full text-xs" />
+            <p class="text-[11px] text-slate-400">Latar putih akan otomatis dibuat transparan.</p>
+            <div class="flex justify-end"><button id="btnCloseModal2" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Tutup</button></div>
+          </div>
+          ${assetStore.signatures.length ? `
+            <div class="mt-4 pt-3 border-t border-slate-800">
+              <div class="text-xs text-slate-400 mb-2">Tersimpan</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${assetStore.signatures.map(s => `<button data-use-sig="${s.id}" class="p-2 rounded-lg bg-white checker-bg border border-slate-700"><img src="${s.dataUrl}" class="h-12 mx-auto object-contain"/></button>`).join('')}
+              </div>
+            </div>` : ''}
+        `);
+
+        let sigColor = '#0f172a';
+        let drawing = false;
+        const sc = $('sigCanvas');
+        const sctx = sc.getContext('2d');
+        sctx.lineCap = 'round';
+        sctx.lineJoin = 'round';
+
+        $('modalBox').querySelectorAll('[data-sc]').forEach(b => b.addEventListener('click', () => sigColor = b.dataset.sc));
+        $('btnClearSig').addEventListener('click', () => sctx.clearRect(0, 0, sc.width, sc.height));
+
+        const getPos = (e) => {
+          const r = sc.getBoundingClientRect();
+          return { x: (e.clientX - r.left) * (sc.width / r.width), y: (e.clientY - r.top) * (sc.height / r.height) };
+        };
+        sc.addEventListener('pointerdown', (e) => {
+          drawing = true;
+          const p = getPos(e);
+          sctx.strokeStyle = sigColor;
+          sctx.lineWidth = Number($('sigStroke').value);
+          sctx.beginPath();
+          sctx.moveTo(p.x, p.y);
+        });
+        sc.addEventListener('pointermove', (e) => {
+          if (!drawing) return;
+          const p = getPos(e);
+          sctx.lineTo(p.x, p.y);
+          sctx.stroke();
+        });
+        window.addEventListener('pointerup', () => drawing = false, { once: true });
+
+        $('tabDrawSig').addEventListener('click', () => {
+          $('panelDrawSig').classList.remove('hidden');
+          $('panelUploadSig').classList.add('hidden');
+        });
+        $('tabUploadSig').addEventListener('click', () => {
+          $('panelUploadSig').classList.remove('hidden');
+          $('panelDrawSig').classList.add('hidden');
+        });
+
+        $('sigFileInput').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const transparentUrl = await removeWhiteBg(await fileToDataUrl(f));
+          const entry = { id: uid('sig'), dataUrl: transparentUrl };
+          assetStore.signatures.unshift(entry);
+          saveAssets();
+          placeAssetOnPage(transparentUrl, 'signature', 0.28, 0.1);
+          closeModal();
+        });
+
+        $('btnSaveUseSig').addEventListener('click', () => {
+          const dataUrl = sc.toDataURL('image/png');
+          const entry = { id: uid('sig'), dataUrl };
+          assetStore.signatures.unshift(entry);
+          saveAssets();
+          placeAssetOnPage(dataUrl, 'signature', 0.28, 0.1);
+          closeModal();
+        });
+
+        $('btnCloseModal')?.addEventListener('click', closeModal);
+        $('btnCloseModal2')?.addEventListener('click', closeModal);
+        $('modalBox').querySelectorAll('[data-use-sig]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const found = assetStore.signatures.find(s => s.id === btn.dataset.useSig);
+            if (found) placeAssetOnPage(found.dataUrl, 'signature', 0.28, 0.1);
+            closeModal();
+          });
+        });
+      }
+
+      function openStampModal() {
+        const presets = ['DISETUJUI', 'LUNAS', 'RAHASIA', 'DRAFT', 'ASLI', 'SALINAN'];
+        openModal(`
+          <h3 class="text-sm font-semibold mb-3">Stempel & Gambar</h3>
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            ${presets.map(t => `<button data-preset="${t}" class="px-2 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold tracking-wider border border-slate-700">${t}</button>`).join('')}
+          </div>
+          <div class="flex items-center gap-2 mb-3">
+            <input id="stampCustomText" type="text" placeholder="Stempel kustom..." class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+            <input id="stampColor" type="color" value="#dc2626" class="w-8 h-8 rounded" />
+            <input id="stampRot" type="number" value="-12" min="-45" max="45" class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs" />
+          </div>
+          <div class="flex items-center justify-between">
+            <button id="btnPickImageFile" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">Sisipkan Gambar/Logo</button>
+            <div class="flex gap-2">
+              <button id="btnCancelStamp" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Batal</button>
+              <button id="btnAddCustomStamp" class="px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Tambah Stempel</button>
+            </div>
+          </div>
+        `);
+
+        const makeStampPng = (text, color, rotDeg) => {
+          const c = document.createElement('canvas');
+          c.width = 420; c.height = 140;
+          const ctx = c.getContext('2d');
+          ctx.translate(c.width / 2, c.height / 2);
+          ctx.rotate((rotDeg * Math.PI) / 180);
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 7;
+          ctx.strokeRect(-175, -42, 350, 84);
+          ctx.font = '900 38px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 0, 2);
+          return c.toDataURL('image/png');
+        };
+
+        $('modalBox').querySelectorAll('[data-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const color = btn.dataset.preset === 'DISETUJUI' || btn.dataset.preset === 'LUNAS' ? '#16a34a' : '#dc2626';
+            placeAssetOnPage(makeStampPng(btn.dataset.preset, color, -10), 'stamp', 0.28, 0.1);
+            closeModal();
+          });
+        });
+
+        $('btnAddCustomStamp').addEventListener('click', () => {
+          const txt = ($('stampCustomText').value || 'STAMP').trim();
+          placeAssetOnPage(makeStampPng(txt, $('stampColor').value, Number($('stampRot').value || 0)), 'stamp', 0.28, 0.1);
+          closeModal();
+        });
+
+        $('btnPickImageFile').addEventListener('click', () => {
+          closeModal();
+          $('fileImageInput').click();
+        });
+        $('btnCancelStamp').addEventListener('click', closeModal);
+      }
+
+      function placeAssetOnPage(dataUrl, type, w = 0.25, h = 0.12) {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState) return;
+        pushHistory();
+        const ann = {
+          id: uid(type),
+          type,
+          src: dataUrl,
+          x: 0.2,
+          y: 0.2,
+          w,
+          h,
+          opacity: 1
+        };
+        pageState.annotations.push(ann);
+        selectedAnnId = ann.id;
+        renderOverlayAnnotations();
+      }
+
+      // =========================================================================
+      // WATERMARK & PAGE NUMBERS MODAL
+      // =========================================================================
+      function openWatermarkModal() {
+        openModal(`
+          <h3 class="text-sm font-semibold mb-3">Watermark & Nomor Halaman</h3>
+          <div class="space-y-3 text-xs">
+            <label class="flex items-center gap-2">
+              <input id="wmEnabled" type="checkbox" ${docSettings.watermark.enabled ? 'checked' : ''} />
+              <span>Aktifkan Watermark Diagonal</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="wmText" type="text" value="${docSettings.watermark.text}" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5" placeholder="Teks watermark" />
+              <input id="wmColor" type="color" value="${docSettings.watermark.color}" class="w-full h-8 rounded" />
+            </div>
+            <hr class="border-slate-800" />
+            <label class="flex items-center gap-2">
+              <input id="pnEnabled" type="checkbox" ${docSettings.pageNumber.enabled ? 'checked' : ''} />
+              <span>Aktifkan Nomor Halaman Global</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="pnFormat" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5">
+                <option value="1" ${docSettings.pageNumber.format === '1' ? 'selected' : ''}>1</option>
+                <option value="1/N" ${docSettings.pageNumber.format === '1/N' ? 'selected' : ''}>1/N</option>
+                <option value="Halaman 1" ${docSettings.pageNumber.format === 'Halaman 1' ? 'selected' : ''}>Halaman 1</option>
+              </select>
+              <select id="pnPos" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5">
+                <option value="bottom-right" ${docSettings.pageNumber.position === 'bottom-right' ? 'selected' : ''}>Bawah Kanan</option>
+                <option value="bottom-center" ${docSettings.pageNumber.position === 'bottom-center' ? 'selected' : ''}>Bawah Tengah</option>
+                <option value="bottom-left" ${docSettings.pageNumber.position === 'bottom-left' ? 'selected' : ''}>Bawah Kiri</option>
+                <option value="top-right" ${docSettings.pageNumber.position === 'top-right' ? 'selected' : ''}>Atas Kanan</option>
+                <option value="top-center" ${docSettings.pageNumber.position === 'top-center' ? 'selected' : ''}>Atas Tengah</option>
+                <option value="top-left" ${docSettings.pageNumber.position === 'top-left' ? 'selected' : ''}>Atas Kiri</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button id="btnWmCancel" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Batal</button>
+            <button id="btnWmApply" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Terapkan</button>
+          </div>
+        `);
+        $('btnWmCancel').addEventListener('click', closeModal);
+        $('btnWmApply').addEventListener('click', () => {
+          pushHistory();
+          docSettings.watermark.enabled = $('wmEnabled').checked;
+          docSettings.watermark.text = $('wmText').value || 'DRAFT';
+          docSettings.watermark.color = $('wmColor').value;
+          docSettings.pageNumber.enabled = $('pnEnabled').checked;
+          docSettings.pageNumber.format = $('pnFormat').value;
+          docSettings.pageNumber.position = $('pnPos').value;
+          closeModal();
+          toast('Pengaturan Watermark & No. Halaman disimpan');
+        });
+      }
+
+      // =========================================================================
+      // SAVE & EXPORT REAL PDF (pdf-lib) + EXTRACT RANGE
+      // =========================================================================
+      function parsePageRange(str, max) {
+        if (!str || !str.trim()) return Array.from({ length: max }, (_, i) => i);
+        const set = new Set();
+        str.split(',').forEach(part => {
+          const p = part.trim();
+          if (p.includes('-')) {
+            const [a, b] = p.split('-').map(n => parseInt(n, 10) - 1);
+            if (!isNaN(a) && !isNaN(b)) {
+              for (let i = Math.max(0, a); i <= Math.min(max - 1, b); i++) set.add(i);
+            }
+          } else {
+            const n = parseInt(p, 10) - 1;
+            if (!isNaN(n) && n >= 0 && n < max) set.add(n);
+          }
+        });
+        return Array.from(set).sort((a, b) => a - b);
+      }
+
+      function openExportModal(extractOnly = false) {
+        if (!pagesState.length) return toast('Belum ada PDF terbuka', 'error');
+        openModal(`
+          <h3 class="text-sm font-semibold mb-3">${extractOnly ? 'Ekstrak Rentang Halaman' : 'Simpan & Ekspor PDF'}</h3>
+          <div class="space-y-3 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">Nama File</label>
+              <input id="expName" type="text" value="${baseDocName}${extractOnly ? '_Extracted' : '_Edited'}.pdf" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">Rentang Halaman (kosongkan = semua, cth: 1-3, 5)</label>
+              <input id="expRange" type="text" placeholder="Semua (${pagesState.length} hal)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5" />
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+              <div id="expProgress" class="bg-blue-600 h-full w-0 transition-all"></div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-4">
+            <button id="btnExpCancel" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Batal</button>
+            <button id="btnExpRun" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Proses PDF</button>
+          </div>
+        `);
+
+        $('btnExpCancel').addEventListener('click', closeModal);
+        $('btnExpRun').addEventListener('click', async () => {
+          const outName = ($('expName').value || 'Dokumen_Edited.pdf').replace(/\.pdf$/i, '') + '.pdf';
+          const indices = parsePageRange($('expRange').value, pagesState.length);
+          if (!indices.length) return toast('Rentang halaman tidak valid', 'error');
+
+          const outDoc = await PDFLib.PDFDocument.create();
+          const fontHelv = await outDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+          const fontHelvBold = await outDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+          const fontTimes = await outDoc.embedFont(PDFLib.StandardFonts.TimesRoman);
+          const fontCourier = await outDoc.embedFont(PDFLib.StandardFonts.Courier);
+
+          const loadedSources = new Map();
+          for (const d of sourceDocs) {
+            loadedSources.set(d.id, await PDFLib.PDFDocument.load(d.bytes, { ignoreEncryption: true }));
+          }
+
+          for (let i = 0; i < indices.length; i++) {
+            const pState = pagesState[indices[i]];
+            const srcDoc = loadedSources.get(pState.docId);
+            const [copied] = await outDoc.copyPages(srcDoc, [pState.pageIndex]);
+            copied.setRotation(PDFLib.degrees(pState.rotation || 0));
+            outDoc.addPage(copied);
+
+            const page = outDoc.getPage(outDoc.getPageCount() - 1);
+            const { width: pw, height: ph } = page.getSize();
+
+            if (!extractOnly) {
+              // Background image if inserted page
+              if (pState.bgImageDataUrl) {
+                const imgEmb = await outDoc.embedPng(pState.bgImageDataUrl);
+                page.drawImage(imgEmb, { x: 0, y: 0, width: pw, height: ph });
+              }
+
+              // Annotations (normalized 0..1 -> PDF points bottom-left)
+              for (const ann of pState.annotations) {
+                const xPt = ann.x * pw;
+                const wPt = ann.w * pw;
+                const hPt = ann.h * ph;
+                const yPt = ph - (ann.y + ann.h) * ph;
+                const rgb = hexToRgb01(ann.color || '#000000');
+                const color = PDFLib.rgb(rgb.r, rgb.g, rgb.b);
+
+                if (ann.type === 'whiteout' || ann.type === 'highlight') {
+                  page.drawRectangle({
+                    x: xPt, y: yPt, width: wPt, height: hPt,
+                    color,
+                    opacity: ann.type === 'highlight' ? 0.35 : (ann.opacity ?? 1)
+                  });
+                } else if (ann.type === 'rect') {
+                  page.drawRectangle({
+                    x: xPt, y: yPt, width: wPt, height: hPt,
+                    borderColor: color, borderWidth: ann.stroke || 2, opacity: ann.opacity ?? 1
+                  });
+                } else if (ann.type === 'ellipse') {
+                  page.drawEllipse({
+                    x: xPt + wPt / 2, y: yPt + hPt / 2, xScale: wPt / 2, yScale: hPt / 2,
+                    borderColor: color, borderWidth: ann.stroke || 2, opacity: ann.opacity ?? 1
+                  });
+                } else if (ann.type === 'line' || ann.type === 'arrow') {
+                  const x1 = xPt + (ann.x1 ?? 0) * wPt;
+                  const y1 = ph - (ann.y + (ann.y1 ?? 0) * hPt) * ph / ph;
+                  const x2 = xPt + (ann.x2 ?? 1) * wPt;
+                  const y2 = ph - (ann.y + (ann.y2 ?? 1) * hPt) * ph / ph;
+                  page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: ann.stroke || 2, color, opacity: ann.opacity ?? 1 });
+                } else if (ann.type === 'text') {
+                  const f = ann.font === 'Times' ? fontTimes : ann.font === 'Courier' ? fontCourier : (ann.bold ? fontHelvBold : fontHelv);
+                  const size = ann.fontSize || 14;
+                  const safe = sanitizeWinAnsi(ann.text || '');
+                  page.drawText(safe, {
+                    x: xPt + 2,
+                    y: ph - (ann.y * ph) - size,
+                    size,
+                    font: f,
+                    color,
+                    opacity: ann.opacity ?? 1
+                  });
+                } else if (ann.type === 'image' || ann.type === 'signature' || ann.type === 'stamp') {
+                  const isJpg = /^data:image\/jpe?g/i.test(ann.src);
+                  const emb = isJpg ? await outDoc.embedJpg(ann.src) : await outDoc.embedPng(ann.src);
+                  page.drawImage(emb, { x: xPt, y: yPt, width: wPt, height: hPt, opacity: ann.opacity ?? 1 });
+                } else if (ann.type === 'pen' && Array.isArray(ann.points) && ann.points.length > 1) {
+                  for (let k = 1; k < ann.points.length; k++) {
+                    const p0 = ann.points[k - 1], p1 = ann.points[k];
+                    page.drawLine({
+                      start: { x: xPt + p0.x * wPt, y: ph - (ann.y + p0.y * hPt) * ph / ph },
+                      end: { x: xPt + p1.x * wPt, y: ph - (ann.y + p1.y * hPt) * ph / ph },
+                      thickness: ann.stroke || 2, color, opacity: ann.opacity ?? 1
+                    });
+                  }
+                }
+              }
+
+              // Watermark
+              if (docSettings.watermark.enabled) {
+                const wrgb = hexToRgb01(docSettings.watermark.color);
+                page.drawText(sanitizeWinAnsi(docSettings.watermark.text), {
+                  x: pw * 0.2, y: ph * 0.35,
+                  size: docSettings.watermark.size || 48,
+                  font: fontHelvBold,
+                  color: PDFLib.rgb(wrgb.r, wrgb.g, wrgb.b),
+                  opacity: docSettings.watermark.opacity || 0.22,
+                  rotate: PDFLib.degrees(42)
+                });
+              }
+
+              // Page numbers
+              if (docSettings.pageNumber.enabled) {
+                const total = indices.length;
+                const num = i + 1;
+                const label = docSettings.pageNumber.format === '1' ? String(num)
+                  : docSettings.pageNumber.format === 'Halaman 1' ? `Halaman ${num}`
+                  : `${num}/${total}`;
+                const pos = docSettings.pageNumber.position;
+                const xPos = pos.includes('left') ? 28 : pos.includes('center') ? pw / 2 - 20 : pw - 68;
+                const yPos = pos.startsWith('top') ? ph - 26 : 18;
+                const nrgb = hexToRgb01(docSettings.pageNumber.color);
+                page.drawText(sanitizeWinAnsi(label), {
+                  x: xPos, y: yPos, size: docSettings.pageNumber.size || 10,
+                  font: fontHelv, color: PDFLib.rgb(nrgb.r, nrgb.g, nrgb.b)
+                });
+              }
+            }
+
+            $('expProgress').style.width = `${Math.round(((i + 1) / indices.length) * 100)}%`;
+          }
+
+          const pdfBytes = await outDoc.save();
+          const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = outName;
+          a.click();
+
+          const sizeKb = (blob.size / 1024).toFixed(1);
+          openModal(`
+            <h3 class="text-sm font-semibold mb-2 text-emerald-400">PDF Berhasil Disimpan</h3>
+            <p class="text-xs text-slate-300 mb-4">${outName} (${sizeKb} KB)</p>
+            <div class="flex justify-end gap-2">
+              ${navigator.share ? `<button id="btnSharePdf" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Bagikan</button>` : ''}
+              <button id="btnDoneExp" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Selesai</button>
+            </div>
+          `);
+          $('btnDoneExp').addEventListener('click', () => { closeModal(); URL.revokeObjectURL(url); });
+          $('btnSharePdf')?.addEventListener('click', async () => {
+            try {
+              const file = new File([blob], outName, { type: 'application/pdf' });
+              await navigator.share({ files: [file], title: outName });
+            } catch (_) {}
+          });
+        });
+      }
+
+      // =========================================================================
+      // IMAGE HELPERS
+      // =========================================================================
+      function fileToDataUrl(file) {
+        return new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+      }
+
+      function loadImage(src) {
+        return new Promise((res, rej) => {
+          const img = new Image();
+          img.onload = () => res(img);
+          img.onerror = rej;
+          img.src = src;
+        });
+      }
+
+      async function removeWhiteBg(dataUrl) {
+        const img = await loadImage(dataUrl);
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const id = ctx.getImageData(0, 0, c.width, c.height);
+        const d = id.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) d[i + 3] = 0;
+        }
+        ctx.putImageData(id, 0, 0);
+        return c.toDataURL('image/png');
+      }
+
+      // =========================================================================
+      // SINGLE-FILE PWA (MONogram "P" ICON + MANIFEST + INSTALL LOGIC)
+      // =========================================================================
+      function generatePngIcon(size) {
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#2563eb';
+        const pad = size * 0.12;
+        ctx.beginPath();
+        ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, size * 0.2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${Math.round(size * 0.52)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('P', size / 2, size / 2 + size * 0.03);
+        return c.toDataURL('image/png');
+      }
+
+      function setupManifest() {
+        try {
+          const icon192 = generatePngIcon(192);
+          const icon512 = generatePngIcon(512);
+          const manifest = {
+            name: 'PDFEdit Pro',
+            short_name: 'PDFEdit Pro',
+            start_url: '.',
+            display: 'standalone',
+            orientation: 'any',
+            background_color: '#0f172a',
+            theme_color: '#0f172a',
+            icons: [
+              { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+            ]
+          };
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+          document.head.appendChild(link);
+        } catch (_) {}
+      }
+
+      function isStandaloneMode() {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      }
+
+      function updateInstallUI() {
+        const dot = $('installReadyDot');
+        const label = $('installBtnLabel');
+        if (isStandaloneMode()) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          label.textContent = 'Terpasang';
+        } else if (deferredInstallPrompt) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          label.textContent = 'Install App';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          label.textContent = 'Install';
+        }
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updateInstallUI();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updateInstallUI();
+        toast('PDFEdit Pro terpasang!', 'success');
+      });
+
+      $('btnInstallApp').addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          updateInstallUI();
+          return;
+        }
+        openModal(`
+          <h3 class="text-sm font-semibold mb-2">Install PDFEdit Pro</h3>
+          <p class="text-xs text-slate-300 mb-3">Android/Chrome: menu ⋮ → <b>Install app</b> atau <b>Add to Home screen</b>.<br/>iOS/Safari: tombol Share → <b>Add to Home Screen</b>.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnModalFs" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Fullscreen</button>
+            <button id="btnDownloadSw" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs">Unduh sw.js</button>
+            <button id="btnCloseInstall" class="ml-auto px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold">Tutup</button>
+          </div>
+        `);
+        $('btnCloseInstall').addEventListener('click', closeModal);
+        $('btnModalFs').addEventListener('click', () => {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+          closeModal();
+        });
+        $('btnDownloadSw').addEventListener('click', () => {
+          const swCode = `const CACHE='pdfedit-pro-v1';self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./']).catch(()=>{})));});self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});`;
+          const b = new Blob([swCode], { type: 'application/javascript' });
+          const u = URL.createObjectURL(b);
+          const a = document.createElement('a'); a.href = u; a.download = 'sw.js'; a.click();
+          URL.revokeObjectURL(u);
+        });
+      });
+
+      // =========================================================================
+      // PROPERTY BAR & TOOLBAR WIRING
+      // =========================================================================
+      function syncPropBarFromAnn(ann) {
+        if (!ann) return;
+        if (ann.font) $('propFont').value = ann.font;
+        if (ann.fontSize) $('propSize').value = ann.fontSize;
+        if (ann.color) $('propColor').value = ann.color;
+        if (ann.stroke) $('propStroke').value = ann.stroke;
+        if (ann.opacity !== undefined) $('propOpacity').value = ann.opacity;
+      }
+
+      function applyPropChange(fn) {
+        fn(toolProps);
+        const pageState = pagesState[currentPageIdx];
+        if (pageState && selectedAnnId) {
+          const ann = pageState.annotations.find(a => a.id === selectedAnnId);
+          if (ann) {
+            pushHistory();
+            fn(ann);
+            renderOverlayAnnotations();
+          }
+        }
+      }
+
+      $('propFont').addEventListener('change', (e) => applyPropChange(o => { o.font = e.target.value; }));
+      $('propSize').addEventListener('input', (e) => applyPropChange(o => { o.fontSize = o.size = Number(e.target.value) || 14; }));
+      $('propBold').addEventListener('click', () => applyPropChange(o => { o.bold = !o.bold; }));
+      $('propItalic').addEventListener('click', () => applyPropChange(o => { o.italic = !o.italic; }));
+      $('propColor').addEventListener('input', (e) => applyPropChange(o => { o.color = e.target.value; }));
+      $('propStroke').addEventListener('input', (e) => applyPropChange(o => { o.stroke = Number(e.target.value) || 2; }));
+      $('propOpacity').addEventListener('input', (e) => applyPropChange(o => { o.opacity = Number(e.target.value) || 1; }));
+
+      $('btnEyedrop').addEventListener('click', () => {
+        eyedropMode = true;
+        toast('Ketuk bagian halaman untuk mengambil warna');
+      });
+
+      $('btnDuplicateAnn').addEventListener('click', () => {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState || !selectedAnnId) return;
+        const ann = pageState.annotations.find(a => a.id === selectedAnnId);
+        if (!ann) return;
+        pushHistory();
+        const copy = JSON.parse(JSON.stringify(ann));
+        copy.id = uid('dup');
+        copy.x = Math.min(0.9, copy.x + 0.03);
+        copy.y = Math.min(0.9, copy.y + 0.03);
+        pageState.annotations.push(copy);
+        selectedAnnId = copy.id;
+        renderOverlayAnnotations();
+      });
+
+      $('btnDeleteAnn').addEventListener('click', () => {
+        const pageState = pagesState[currentPageIdx];
+        if (!pageState || !selectedAnnId) return;
+        pushHistory();
+        pageState.annotations = pageState.annotations.filter(a => a.id !== selectedAnnId);
+        selectedAnnId = null;
+        renderOverlayAnnotations();
+      });
+
+      $('btnExportPageImg').addEventListener('click', () => {
+        if (!pagesState.length) return;
+        const canvas = $('pdfCanvas');
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `${baseDocName}_hal_${currentPageIdx + 1}.png`;
+        a.click();
+        toast('PNG halaman diekspor');
+      });
+
+      // Ribbon tools
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTool = btn.dataset.tool;
+          document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('bg-blue-600', 'text-white'));
+          btn.classList.add('bg-blue-600', 'text-white');
+        });
+      });
+
+      $('btnToolSign').addEventListener('click', openSignatureModal);
+      $('btnToolStamp').addEventListener('click', openStampModal);
+      $('btnWatermarkModal').addEventListener('click', openWatermarkModal);
+      $('btnTogglePages').addEventListener('click', () => $('pagesDrawer').classList.toggle('-translate-x-full'));
+
+      // Header actions
+      $('btnOpenPdf').addEventListener('click', () => $('filePdfInput').click());
+      $('btnEmptyOpen').addEventListener('click', () => $('filePdfInput').click());
+      $('btnNewBlank').addEventListener('click', createBlankA4Doc);
+      $('btnEmptyBlank').addEventListener('click', createBlankA4Doc);
+      $('btnMergePdf').addEventListener('click', () => $('fileMergeInput').click());
+      $('btnUndo').addEventListener('click', undo);
+      $('btnRedo').addEventListener('click', redo);
+      $('btnSavePdf').addEventListener('click', () => openExportModal(false));
+      $('btnExtractRange').addEventListener('click', () => openExportModal(true));
+      $('btnInsertBlankPage').addEventListener('click', insertBlankA4Page);
+      $('btnInsertImgPage').addEventListener('click', () => $('fileInsertImgPageInput').click());
+
+      $('btnZoomIn').addEventListener('click', () => { zoomScale = Math.min(3, +(zoomScale + 0.15).toFixed(2)); renderCurrentPage(); });
+      $('btnZoomOut').addEventListener('click', () => { zoomScale = Math.max(0.4, +(zoomScale - 0.15).toFixed(2)); renderCurrentPage(); });
+      $('btnFitWidth').addEventListener('click', () => { zoomScale = 1.0; fitWidthAndRender(); });
+
+      $('btnTheme').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        document.body.classList.toggle('bg-slate-950');
+        document.body.classList.toggle('bg-slate-100');
+        document.body.classList.toggle('text-slate-100');
+        document.body.classList.toggle('text-slate-900');
+      });
+
+      $('btnFullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      $('btnPrevPage').addEventListener('click', () => {
+        if (currentPageIdx > 0) { currentPageIdx--; renderThumbs(); renderCurrentPage(); }
+      });
+      $('btnNextPage').addEventListener('click', () => {
+        if (currentPageIdx < pagesState.length - 1) { currentPageIdx++; renderThumbs(); renderCurrentPage(); }
+      });
+
+      // File inputs
+      $('filePdfInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        await loadPdfBytes(new Uint8Array(await f.arrayBuffer()), f.name, false);
+        e.target.value = '';
+      });
+      $('fileMergeInput').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          await loadPdfBytes(new Uint8Array(await f.arrayBuffer()), f.name, true);
+        }
+        e.target.value = '';
+      });
+      $('fileImageInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        placeAssetOnPage(await fileToDataUrl(f), 'image', 0.3, 0.2);
+        e.target.value = '';
+      });
+      $('fileInsertImgPageInput').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        await insertImageAsPage(f);
+        e.target.value = '';
+      });
+
+      // Resize observer
+      window.addEventListener('resize', () => {
+        if (pagesState.length) renderCurrentPage();
+      });
+
+      // Init
+      migrateAndLoadAssets();
+      setupManifest();
+      updateInstallUI();
+    })();
+  </script>
+</body>
+</html>
